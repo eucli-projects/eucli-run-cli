@@ -132,3 +132,8 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 cargo build --release
 ```
+
+## Release
+
+- **Default (Cloud Release)**: Manually dispatch [`.github/workflows/release.yml`](.github/workflows/release.yml) (e.g. `gh workflow run release.yml -f dry_run=true` for a dry run, or `gh workflow run release.yml` for a full release). It calls `eucli-projects/release-workflows/.github/workflows/release-cli.yml@main`, publishes the built artifacts to this repository's GitHub Releases, and atomically updates `catalog.json` in `eucli-projects/eucli-cli-release` (public org repositories automatically inherit `INDEX_REPO_TOKEN`).
+- **Optional (Local Release)**: Only when local execution is explicitly requested, use the same zero-dependency `eucli-projects/release-workflows` engine (`node <release-workflows>/bin/release.mjs cli --repo . ...`). Do not use retired legacy external release CLIs.
