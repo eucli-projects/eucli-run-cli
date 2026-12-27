@@ -128,10 +128,58 @@ Exit codes: `0` on success; the child command's non-zero exit code when it faile
 ## Development
 
 ```sh
+# Unified fast local verification (Rust fmt/clippy/test + .dev-tools static/meta/unit checks)
+go -C .dev-tools run ./cmd/run-actions --root .. verify-fast
+
+# Full offline local verification (includes isolation, testdata, repro-build, benchmark, placeholders)
+go -C .dev-tools run ./cmd/run-actions --root .. verify-all-local
+
+# Direct Cargo commands
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo build --release
 ```
+
+## Verification & Governance Tools Index
+
+All test and governance tooling lives in the isolated pure-Go `.dev-tools/` module (aligned with `eucli-repo-base@0.1.0` and `eucli-test-base@0.8.0`; see [`.dev-tools/README.md`](.dev-tools/README.md)):
+
+### Base Support & Orchestration
+
+| Module / Tool | Purpose | When to read |
+| --- | --- | --- |
+| [Dev-Tools Overview (`.dev-tools/`)](.dev-tools/README.md) | Index and architecture of the isolated zero-dependency Go governance module | Navigating repo-level verification and governance tooling |
+| [Shared Support (`common/`)](.dev-tools/common/README.md) | Zero-dependency primitives: isolated sessions, process-tree cleanup, testdata engine, action runner, CI router | Extending verification atoms or writing isolated runtime checks |
+| [Action Orchestrator (`run-actions`)](.dev-tools/cmd/run-actions/README.md) | Reads `eucli-run.json` and runs layered verification wrappers sequentially across platforms | Maintaining or troubleshooting layered actions |
+| [Cloud CI Router (`ci-route`)](.dev-tools/cmd/ci-route/README.md) | Routes heavy checks (`verify-all` / `verify-instances`) to GitHub Actions with `*-local` fallback | Adjusting cloud verification routing or offline fallback |
+| [Test Data Generator (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | Deterministic test-data-as-code CLI with external directory injection and safe cleanup | Generating or extending deterministic isolated test fixtures |
+
+### Independent Verification Atoms
+
+| Atom | Purpose | Coverage |
+| --- | --- | --- |
+| [Doc Check (`verify-doc-check`)](.dev-tools/cmd/verify-doc-check/README.md) | Runs strict one-hop `edm` document validation | Dead links, orphan docs, hop depth, git anchors & negative proofs |
+| [Secret Scan (`verify-secret-scan`)](.dev-tools/cmd/verify-secret-scan/README.md) | Runs redacted `gitleaks` scans across dir/staged/git history | `.gitleaks.toml` default-rule inheritance & synthetic trap negative proof |
+| [Static Lint (`verify-static-lint`)](.dev-tools/cmd/verify-static-lint/README.md) | Runs `gofmt`, `go build`, `go vet`, and `golangci-lint` v2 | `.dev-tools` Go compilation, typing & strict lint rules |
+| [SSOT Baseline (`verify-ssot`)](.dev-tools/cmd/verify-ssot/README.md) | Cross-manifest version SSOT baseline + repo customization checklist | Detects version drift across manifests & guides domain SSOT checks |
+| [Multi-Stack Lint Baseline (`verify-lint-baseline`)](.dev-tools/cmd/verify-lint-baseline/README.md) | Recursive Rust/TS/Python strict lint baseline (`LINT-09/10/11`) | Verifies `Cargo.toml` `[lints.clippy]` baseline & guides stack expansion |
+| [Timeout Anti-Pattern Baseline (`verify-timeout-baseline`)](.dev-tools/cmd/verify-timeout-baseline/README.md) | Scans non-test Go/JS/TS code for hardcoded timeouts (`AP-01`) | Blocks literal hardcoded timeouts & guides activity-based timeout checks |
+| [Test System Meta-Audit (`verify-test-system`)](.dev-tools/cmd/verify-test-system/README.md) | Meta-audits the repository's own verification & governance compliance | Import isolation, `SIZE-01`, `CI-01/02`, `DOC-*`, `SEC-*`, `TPL-01`, `ACT-01` |
+| [Isolation Self-Check (`verify-isolation`)](.dev-tools/cmd/verify-isolation/README.md) | End-to-end probe verifying multi-instance isolation & zero pollution | Port/data isolation, lock/port conflict rejection, process-tree cleanup |
+| [Testdata E2E (`verify-testdata`)](.dev-tools/cmd/verify-testdata/README.md) | Verifies `eucli-testdata` determinism, path guards & cleanup lifecycle | Byte-for-byte determinism, safe cleanup & workspace zero pollution |
+| [Reproducible Build (`verify-repro-build`)](.dev-tools/cmd/verify-repro-build/README.md) | Double-builds in isolated dirs/caches and compares SHA-256 digests | Byte-identical build verification & workspace zero pollution |
+| [Benchmark Gate (`verify-benchmark`)](.dev-tools/cmd/verify-benchmark/README.md) | Warmup + multi-round median/P95 performance benchmark atom | Absolute thresholds & baseline regression detection |
+
+### Repo-Tailored Placeholders (Rust CLI Scope)
+
+| Placeholder | Scenario | Status |
+| --- | --- | --- |
+| [Functional Correctness (`verify-functional`)](.dev-tools/cmd/verify-functional/README.md) | CLI/manifest/receipt contract regressions & property/fuzz tests | Placeholder (extend or drop once finalized) |
+| [Data Migration (`verify-data-migration`)](.dev-tools/cmd/verify-data-migration/README.md) | `registry.json` schema evolution, compatibility & corruption recovery | Placeholder (extend or drop once finalized) |
+| [Subprocess Safety (`verify-subprocess-safety`)](.dev-tools/cmd/verify-subprocess-safety/README.md) | Child command output throttling & full process-tree cleanup | Placeholder (extend or drop once finalized) |
+| [Security Policy (`verify-security-policy`)](.dev-tools/cmd/verify-security-policy/README.md) | Repo id, env key, path normalization & manifest boundary validation | Placeholder (extend or drop once finalized) |
+| [Build Cache (`verify-build-cache`)](.dev-tools/cmd/verify-build-cache/README.md) | Shared Rust Cargo cache consistency between CI and Release workflows | Placeholder (extend or drop once finalized) |
+| [Path Centralization (`verify-path-centralization`)](.dev-tools/cmd/verify-path-centralization/README.md) | Centralizing `registry.json`, candidate manifests & temp script paths | Placeholder (extend or drop once finalized) |
 
 ## Release
 
