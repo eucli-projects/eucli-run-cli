@@ -18,3 +18,11 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 tempfile = "3"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+cognitive_complexity = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"

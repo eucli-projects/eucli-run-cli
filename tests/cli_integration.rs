@@ -2,10 +2,15 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::sync::RwLock;
 
 use serde_json::{json, Value};
 use tempfile::TempDir;
+
+/// Serializes copying the test executable against concurrent child `spawn()` calls
+/// so no forked child inherits a writable file descriptor and triggers Linux `ETXTBSY`.
+static SPAWN_COPY_GATE: RwLock<()> = RwLock::new(());
 
 /// Compiled binary under test.
 const BIN: &str = env!("CARGO_BIN_EXE_eucli-run");
@@ -72,19 +77,36 @@ impl Harness {
 
     /// Runs `eucli-run` from an arbitrary working directory.
     fn run_in(&self, cwd: &Path, args: &[&str]) -> Output {
-        Command::new(BIN)
+        let mut command = Command::new(BIN);
+        command
             .arg("--registry")
             .arg(&self.registry)
             .args(args)
-            .current_dir(cwd)
-            .output()
-            .expect("spawn eucli-run")
+            .current_dir(cwd);
+        spawn_and_capture(&mut command, "spawn eucli-run")
     }
 
     fn registry_json(&self) -> Value {
         let text = fs::read_to_string(&self.registry).expect("read registry file");
         serde_json::from_str(&text).expect("registry file is JSON")
     }
+}
+
+/// Spawns `command` under a shared read lock so it never races with `copy_binary_into`,
+/// then releases the lock before waiting for the child to exit.
+fn spawn_and_capture(command: &mut Command, context: &str) -> Output {
+    let child = {
+        let _guard = SPAWN_COPY_GATE
+            .read()
+            .expect("acquire executable spawn gate");
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect(context)
+    };
+    child.wait_with_output().expect(context)
 }
 
 /// Copies the compiled binary into `dir`, returning the copy's path.
@@ -98,7 +120,12 @@ fn copy_binary_into(dir: &Path) -> PathBuf {
         "eucli-run"
     };
     let target = dir.join(file_name);
-    fs::copy(BIN, &target).expect("copy compiled binary");
+    {
+        let _guard = SPAWN_COPY_GATE
+            .write()
+            .expect("acquire executable copy gate");
+        fs::copy(BIN, &target).expect("copy compiled binary");
+    }
     target
 }
 
@@ -107,15 +134,15 @@ fn copy_binary_into(dir: &Path) -> PathBuf {
 /// `APPDATA`/`HOME` are stripped and the former `EUCLI_RUN_*` overrides are set to
 /// decoy paths, proving the portable registry never depends on them.
 fn run_portable(binary: &Path, cwd: &Path, decoys: &Path, args: &[&str]) -> Output {
-    Command::new(binary)
+    let mut command = Command::new(binary);
+    command
         .args(args)
         .current_dir(cwd)
         .env_remove("APPDATA")
         .env_remove("HOME")
         .env("EUCLI_RUN_REGISTRY", decoys.join("env-registry.json"))
-        .env("EUCLI_RUN_CONFIG_DIR", decoys.join("env-config"))
-        .output()
-        .expect("spawn portable eucli-run")
+        .env("EUCLI_RUN_CONFIG_DIR", decoys.join("env-config"));
+    spawn_and_capture(&mut command, "spawn portable eucli-run")
 }
 
 /// Renders a path for use as a command-line argument.
