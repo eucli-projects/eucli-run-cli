@@ -145,7 +145,7 @@ cargo build --release
 
 ## Verification & Governance Tools Index
 
-All test and governance tooling lives in the isolated pure-Go `.dev-tools/` module (aligned with `eucli-repo-base@0.1.0` and `eucli-test-base@0.11.0`; see [`.dev-tools/README.md`](.dev-tools/README.md)):
+All test and governance tooling lives in the isolated pure-Go `.dev-tools/` module (aligned with `eucli-repo-base` and `eucli-test-base` per [`eucli-templates.json`](eucli-templates.json); see [`.dev-tools/README.md`](.dev-tools/README.md)):
 
 ### Base Support & Orchestration
 
