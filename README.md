@@ -134,6 +134,9 @@ go -C .dev-tools run ./cmd/run-actions --root .. verify-fast
 # Full offline local verification (includes isolation, testdata, repro-build, benchmark, placeholders)
 go -C .dev-tools run ./cmd/run-actions --root .. verify-all-local
 
+# Sync local 100-run rolling archive of cloud CI & release logs
+go -C .dev-tools run ./cmd/ci-logs --root ..
+
 # Direct Cargo commands
 cargo test
 cargo clippy --all-targets -- -D warnings
@@ -142,17 +145,18 @@ cargo build --release
 
 ## Verification & Governance Tools Index
 
-All test and governance tooling lives in the isolated pure-Go `.dev-tools/` module (aligned with `eucli-repo-base@0.1.0` and `eucli-test-base@0.8.0`; see [`.dev-tools/README.md`](.dev-tools/README.md)):
+All test and governance tooling lives in the isolated pure-Go `.dev-tools/` module (aligned with `eucli-repo-base@0.1.0` and `eucli-test-base@0.11.0`; see [`.dev-tools/README.md`](.dev-tools/README.md)):
 
 ### Base Support & Orchestration
 
 | Module / Tool | Purpose | When to read |
 | --- | --- | --- |
 | [Dev-Tools Overview (`.dev-tools/`)](.dev-tools/README.md) | Index and architecture of the isolated zero-dependency Go governance module | Navigating repo-level verification and governance tooling |
-| [Shared Support (`common/`)](.dev-tools/common/README.md) | Zero-dependency primitives: isolated sessions, process-tree cleanup, testdata engine, action runner, CI router | Extending verification atoms or writing isolated runtime checks |
-| [Action Orchestrator (`run-actions`)](.dev-tools/cmd/run-actions/README.md) | Reads `eucli-run.json` and runs layered verification wrappers sequentially across platforms | Maintaining or troubleshooting layered actions |
-| [Cloud CI Router (`ci-route`)](.dev-tools/cmd/ci-route/README.md) | Routes heavy checks (`verify-all` / `verify-instances`) to GitHub Actions with `*-local` fallback | Adjusting cloud verification routing or offline fallback |
-| [Test Data Generator (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | Deterministic test-data-as-code CLI with external directory injection and safe cleanup | Generating or extending deterministic isolated test fixtures |
+| [Shared Support (`common/`)](.dev-tools/common/README.md) | Zero-dependency primitives: isolated sessions, process-tree cleanup, testdata engine, action runner, CI router, rolling CI log archiver | Extending verification atoms or writing isolated runtime checks |
+| [Action Orchestrator (`run-actions`)](.dev-tools/cmd/run-actions/README.md) | Reads `eucli-run.json` and runs layered verification wrappers sequentially or with bounded parallelism across platforms | Maintaining or troubleshooting layered actions |
+| [Cloud CI Router (`ci-route`)](.dev-tools/cmd/ci-route/README.md) | Routes heavy checks (`verify-all` / `verify-instances`) to GitHub Actions (auto-archiving logs on completion) with `*-local` fallback | Adjusting cloud verification routing or offline fallback |
+| [Cloud CI Rolling Log Archive (`ci-logs`)](.dev-tools/cmd/ci-logs/README.md) | Incrementally syncs the latest 100 cloud CI & release runs (logs, job timings, index) to local rolling archive (`runtime/ci-logs/` or `.ci-logs/`) | Reviewing CI latency bottlenecks, flakiness, and failure history |
+| [Test Data Generator (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | Recommended for daily dev & debugging: deterministic test-data-as-code CLI with external directory injection and safe cleanup | Generating or extending deterministic isolated test fixtures |
 
 ### Independent Verification Atoms
 
@@ -166,7 +170,7 @@ All test and governance tooling lives in the isolated pure-Go `.dev-tools/` modu
 | [Timeout Anti-Pattern Baseline (`verify-timeout-baseline`)](.dev-tools/cmd/verify-timeout-baseline/README.md) | Scans non-test Go/JS/TS code for hardcoded timeouts (`AP-01`) | Blocks literal hardcoded timeouts & guides activity-based timeout checks |
 | [Test System Meta-Audit (`verify-test-system`)](.dev-tools/cmd/verify-test-system/README.md) | Meta-audits the repository's own verification & governance compliance | Import isolation, `SIZE-01`, `CI-01/02`, `DOC-*`, `SEC-*`, `TPL-01`, `ACT-01` |
 | [Isolation Self-Check (`verify-isolation`)](.dev-tools/cmd/verify-isolation/README.md) | End-to-end probe verifying multi-instance isolation & zero pollution | Port/data isolation, lock/port conflict rejection, process-tree cleanup |
-| [Testdata E2E (`verify-testdata`)](.dev-tools/cmd/verify-testdata/README.md) | Verifies `eucli-testdata` determinism, path guards & cleanup lifecycle | Byte-for-byte determinism, safe cleanup & workspace zero pollution |
+| [Testdata Baseline & E2E (`verify-testdata`)](.dev-tools/cmd/verify-testdata/README.md) | Baseline + template notice: verifies `eucli-testdata` catalog (`--static` in `verify-static`) and full determinism/path-guard/cleanup E2E lifecycle | Read-only catalog check + daily dev reminder in `verify-static`, full black-box sandbox check in `verify-instances-local` |
 | [Reproducible Build (`verify-repro-build`)](.dev-tools/cmd/verify-repro-build/README.md) | Double-builds in isolated dirs/caches and compares SHA-256 digests | Byte-identical build verification & workspace zero pollution |
 | [Benchmark Gate (`verify-benchmark`)](.dev-tools/cmd/verify-benchmark/README.md) | Warmup + multi-round median/P95 performance benchmark atom | Absolute thresholds & baseline regression detection |
 
